@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Activity, Album, ArrowDownToLine, AudioLines, BarChart3, ChevronDown, Cloud, Disc3, ExternalLink,
   Heart, Home, Library, ListMusic, MoreHorizontal, Music2,
@@ -81,21 +81,19 @@ function App() {
     if (isTauri) try { await invoke("set_volume", { volume: value / 100 }); } catch { /* no active output yet */ }
   }
 
-  function openProvider(provider: "vk" | "soundcloud") {
-    if (!isTauri) { setNotice("Подключение сервисов доступно в установленной версии ShmoneyCloud."); return; }
-    const isVk = provider === "vk";
-    const label = `${provider}-${Date.now()}`;
-    const serviceWindow = new WebviewWindow(label, {
-      url: isVk ? "https://vk.com/music" : "https://soundcloud.com",
-      title: isVk ? "VK Музыка — ShmoneyCloud" : "SoundCloud — ShmoneyCloud",
-      width: 1180,
-      height: 820,
-      minWidth: 900,
-      minHeight: 640,
-      center: true,
-      focus: true
-    });
-    serviceWindow.once("tauri://error", (error) => setNotice(`Не удалось открыть сервис: ${String(error)}`));
+  async function openProvider(provider: "vk" | "soundcloud") {
+    const url = provider === "vk" ? "https://vk.com/music" : "https://soundcloud.com";
+    try {
+      if (isTauri) {
+        // Use the user's normal browser profile for provider sign-in.
+        // This avoids embedded-WebView login restrictions and popup blocking.
+        await openUrl(url);
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    } catch (error) {
+      setNotice(`Не удалось открыть сервис в браузере: ${String(error)}`);
+    }
   }
 
   return <div className="app-shell">
@@ -161,25 +159,25 @@ function RadioPage({ mood, setMood, tracks, onPlay }: { mood: string; setMood: (
 }
 function ServicesPage({ onOpen }: { onOpen: (provider: "vk" | "soundcloud") => void }) {
   return <>
-    <div className="section-title page-heading"><div><div className="eyebrow">OFFICIAL SERVICE WINDOWS / YOUR ACCOUNTS</div><h1>YOUR <em>SERVICES</em></h1><p>Open the official music services inside ShmoneyCloud. Sign in directly with each provider.</p></div><span className="beta-tag">SERVICE HUB / PREVIEW</span></div>
+    <div className="section-title page-heading"><div><div className="eyebrow">OFFICIAL SERVICES / SECURE SIGN-IN</div><h1>YOUR <em>SERVICES</em></h1><p>Open each official service in your default browser. This gives sign-in and pop-up windows full browser support.</p></div><span className="beta-tag">SERVICE HUB / PREVIEW</span></div>
     <div className="service-grid">
       <article className="service-card vk-service">
-        <div className="service-card-top"><span className="service-mark">VK</span><span className="service-state">OFFICIAL WEB APP</span></div>
+        <div className="service-card-top"><span className="service-mark">VK</span><span className="service-state">DEFAULT BROWSER</span></div>
         <div className="service-card-copy"><h2>VK <em>MUSIC</em></h2><p>Open your VK Music account and use your existing subscription in the official service.</p></div>
-        <button className="primary-btn" onClick={() => onOpen("vk")}>OPEN VK MUSIC <ExternalLink size={15}/></button>
+        <button className="primary-btn" onClick={() => onOpen("vk")}>OPEN VK MUSIC IN BROWSER <ExternalLink size={15}/></button>
       </article>
       <article className="service-card soundcloud-service">
-        <div className="service-card-top"><span className="service-mark cloud-mark">☁</span><span className="service-state">OFFICIAL WEB APP</span></div>
+        <div className="service-card-top"><span className="service-mark cloud-mark">☁</span><span className="service-state">DEFAULT BROWSER</span></div>
         <div className="service-card-copy"><h2>SOUND<em>CLOUD</em></h2><p>Open SoundCloud, sign in and listen through its official interface and playback rules.</p></div>
-        <button className="primary-btn" onClick={() => onOpen("soundcloud")}>OPEN SOUNDCLOUD <ExternalLink size={15}/></button>
+        <button className="primary-btn" onClick={() => onOpen("soundcloud")}>OPEN SOUNDCLOUD IN BROWSER <ExternalLink size={15}/></button>
       </article>
     </div>
-    <div className="service-disclaimer"><b>HOW THIS WORKS</b><p>Each service opens in its own ShmoneyCloud window. Your password is entered only on the provider's page; ShmoneyCloud does not collect it. The services currently keep their own players, queues and advertising. A shared cross-service player is not enabled because the providers' public interfaces and terms do not permit us to promise that functionality.</p></div>
+    <div className="service-disclaimer"><b>HOW THIS WORKS</b><p>Each service opens in your default browser instead of an embedded app window. This uses your normal browser profile, supports provider sign-in popups and can reuse sessions already signed in there. Your password is entered only on the provider's page; ShmoneyCloud does not collect it. The services keep their own players, queues and advertising. A shared cross-service player is not enabled because the providers' public interfaces and terms do not permit us to promise that functionality.</p></div>
   </>;
 }
 
 function PlaceholderPage({ page, onImport }: { page: Page; onImport: () => void }) {
-  return <div className="placeholder-page"><div className="eyebrow">SHMONEYCLOUD / MODULE</div><h1>{page.toUpperCase()}</h1><p>This module is scaffolded in the navigation. Its data and actions will be enabled as the corresponding backend services are implemented.</p>{page === "Settings" && <div className="settings-card"><div><b>LOCAL MUSIC LIBRARY</b><span>Import audio folders from your device.</span></div><button className="outline-btn" onClick={onImport}>IMPORT FOLDER</button><div className="settings-divider"/><div><b>CONNECTED SOURCES</b><span>Use Services to open the official VK Music and SoundCloud pages. No passwords are collected by ShmoneyCloud.</span></div><div className="source-tag">LOCAL ONLY</div></div>}</div>;
+  return <div className="placeholder-page"><div className="eyebrow">SHMONEYCLOUD / MODULE</div><h1>{page.toUpperCase()}</h1><p>This module is scaffolded in the navigation. Its data and actions will be enabled as the corresponding backend services are implemented.</p>{page === "Settings" && <div className="settings-card"><div><b>LOCAL MUSIC LIBRARY</b><span>Import audio folders from your device.</span></div><button className="outline-btn" onClick={onImport}>IMPORT FOLDER</button><div className="settings-divider"/><div><b>CONNECTED SOURCES</b><span>Services opens VK Music and SoundCloud in your default browser for reliable sign-in. No passwords are collected by ShmoneyCloud.</span></div><div className="source-tag">LOCAL ONLY</div></div>}</div>;
 }
 
 createRoot(document.getElementById("root")!).render(<React.StrictMode><App/></React.StrictMode>);
