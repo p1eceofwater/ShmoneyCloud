@@ -10,22 +10,32 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{
-      "title": "ShmoneyCloud",
-      "width": 1440,
-      "height": 900,
-      "minWidth": 1024,
-      "minHeight": 680,
-      "center": true,
-      "decorations": true,
-      "backgroundColor": "#101010"
-    }],
-    "security": { "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: https:; media-src 'self' asset: http://asset.localhost blob:; style-src 'self' 'unsafe-inline'; script-src 'self'" }
+    "windows": [
+      {
+        "title": "ShmoneyCloud",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "center": true,
+        "decorations": true,
+        "backgroundColor": "#101010"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: https:; media-src 'self' asset: http://asset.localhost blob:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "shortDescription": "A home for underground sound",
-    "category": "Music"
+    "category": "Music",
+    "icon": [
+      "icons/icon.ico"
+    ]
   }
 }
