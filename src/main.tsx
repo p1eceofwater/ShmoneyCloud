@@ -96,7 +96,7 @@ function App() {
       <div className="content-scroll">
         {notice && <div className="notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14}/></button></div>}
         {page === "Home" && <HomePage tracks={tracks} onPage={setPage} onPlay={play} />}
-        {page === "Shmoney Sound" && <ShmoneyPage onPlay={play} />}
+        {page === "Shmoney Sound" && <ShmoneyPage />}
         {page === "Library" && <LibraryPage tracks={filteredTracks} onImport={importFolder} onPlay={play} />}
         {page === "Mood Wave" && <MoodPage mood={mood} setMood={setMood} onPlay={() => tracks[0] && play(tracks[0])} tracks={tracks} />}
         {page === "Shmoney Radio" && <RadioPage mood={mood} setMood={setMood} tracks={tracks} onPlay={() => tracks[0] && play(tracks[0])} />}
