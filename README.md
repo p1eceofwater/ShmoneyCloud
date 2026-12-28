@@ -55,9 +55,17 @@ Use **Library → Import Folder**. The Rust backend recursively indexes files wi
 - The current player keeps one output stream and one sink. Seek, next/previous queue, crossfade, equalizer, media keys, and audio visualizer are not yet implemented.
 - Tauri capabilities are intentionally minimal: core defaults and the directory/file dialog plugin only.
 
-## VK Music integration
+## Official music services
 
-No unofficial stream extraction, DRM bypass, cookie scraping, or private API calls are included. VK adapter work is blocked on verifying the current official authorization and music playback API permissions for the intended application. Until that is established, VK is shown as unconfigured rather than simulated. Tokens must be stored via Windows Credential Manager / a vetted OS keyring integration, never in SQLite or frontend storage.
+The **Services** page opens VK Music and SoundCloud in separate Tauri webview windows using their official websites. Users sign in directly on each provider's page; ShmoneyCloud does not ask for or store provider passwords.
+
+This is an honest service-hub integration, not a unified third-party streaming API client:
+- Each provider retains its own player, queue, recommendations, subscription checks and advertising.
+- The current release does not claim a shared cross-provider playback queue or removal/replacement of provider ads.
+- VK's official public developer surface does not provide a dependable generally available third-party music playback integration. Unofficial password-based token extraction, private endpoints and cookie scraping are intentionally excluded.
+- SoundCloud's API requires app credentials and imposes restrictions on third-party music-service use and mixing SoundCloud content with other sources. API access will only be added if SoundCloud approves the intended app and usage.
+- If a provider blocks embedded sign-in or playback, use its official browser experience; ShmoneyCloud will not attempt to bypass that restriction.
+
 
 ## Shmoney Sound catalogue provenance
 
