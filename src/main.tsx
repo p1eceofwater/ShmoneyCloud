@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
-  Activity, Album, ArrowDownToLine, AudioLines, BarChart3, ChevronDown, Disc3,
+  Activity, Album, ArrowDownToLine, AudioLines, BarChart3, ChevronDown, Cloud, Disc3, ExternalLink,
   Heart, Home, Library, ListMusic, MoreHorizontal, Music2,
   Pause, Play, Plus, Radio, Search, Settings2, Shuffle, SkipBack, SkipForward,
   SlidersHorizontal, Sparkles, Volume2, Waves, X
@@ -11,12 +12,13 @@ import {
 import "./styles.css";
 
 type Track = { id: string; path: string; title: string; artist: string; album: string; extension: string; source: string };
-type Page = "Home" | "Shmoney Sound" | "Discover" | "Mood Wave" | "Shmoney Radio" | "Library" | "Playlists" | "Artists" | "Albums" | "History" | "Favorites" | "Statistics" | "Settings";
+type Page = "Home" | "Shmoney Sound" | "Discover" | "Services" | "Mood Wave" | "Shmoney Radio" | "Library" | "Playlists" | "Artists" | "Albums" | "History" | "Favorites" | "Statistics" | "Settings";
 
 const nav: { label: Page; icon: React.ElementType; group: string }[] = [
   { label: "Home", icon: Home, group: "MAIN" },
   { label: "Shmoney Sound", icon: Sparkles, group: "MAIN" },
   { label: "Discover", icon: Search, group: "MAIN" },
+  { label: "Services", icon: Cloud, group: "MAIN" },
   { label: "Mood Wave", icon: Waves, group: "SOUND SYSTEM" },
   { label: "Shmoney Radio", icon: Radio, group: "SOUND SYSTEM" },
   { label: "Library", icon: Library, group: "YOUR SPACE" },
@@ -79,6 +81,23 @@ function App() {
     if (isTauri) try { await invoke("set_volume", { volume: value / 100 }); } catch { /* no active output yet */ }
   }
 
+  function openProvider(provider: "vk" | "soundcloud") {
+    if (!isTauri) { setNotice("Подключение сервисов доступно в установленной версии ShmoneyCloud."); return; }
+    const isVk = provider === "vk";
+    const label = `${provider}-${Date.now()}`;
+    const serviceWindow = new WebviewWindow(label, {
+      url: isVk ? "https://vk.com/music" : "https://soundcloud.com",
+      title: isVk ? "VK Музыка — ShmoneyCloud" : "SoundCloud — ShmoneyCloud",
+      width: 1180,
+      height: 820,
+      minWidth: 900,
+      minHeight: 640,
+      center: true,
+      focus: true
+    });
+    serviceWindow.once("tauri://error", (error) => setNotice(`Не удалось открыть сервис: ${String(error)}`));
+  }
+
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><span>S</span><i /></div><div><div className="brand-name">SHMONEY<span>CLOUD</span></div><div className="brand-sub">SOUND HAS A HOME</div></div></div>
@@ -97,11 +116,12 @@ function App() {
         {notice && <div className="notice"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14}/></button></div>}
         {page === "Home" && <HomePage tracks={tracks} onPage={setPage} onPlay={play} />}
         {page === "Shmoney Sound" && <ShmoneyPage />}
+        {page === "Services" && <ServicesPage onOpen={openProvider} />}
         {page === "Library" && <LibraryPage tracks={filteredTracks} onImport={importFolder} onPlay={play} />}
         {page === "Mood Wave" && <MoodPage mood={mood} setMood={setMood} onPlay={() => tracks[0] && play(tracks[0])} tracks={tracks} />}
         {page === "Shmoney Radio" && <RadioPage mood={mood} setMood={setMood} tracks={tracks} onPlay={() => tracks[0] && play(tracks[0])} />}
         {page === "Discover" && <LibraryPage tracks={filteredTracks} onImport={importFolder} onPlay={play} title="Discover" />}
-        {!["Home", "Shmoney Sound", "Library", "Mood Wave", "Shmoney Radio", "Discover"].includes(page) && <PlaceholderPage page={page} onImport={importFolder} />}
+        {!["Home", "Shmoney Sound", "Library", "Mood Wave", "Shmoney Radio", "Discover", "Services"].includes(page) && <PlaceholderPage page={page} onImport={importFolder} />}
       </div>
     </main>
 
@@ -119,7 +139,7 @@ function SectionTitle({ eyebrow, title, action }: { eyebrow: string; title: stri
 function HomePage({ tracks, onPage, onPlay }: { tracks: Track[]; onPage: (p: Page) => void; onPlay: (t: Track) => void }) {
   return <>
     <section className="hero-banner"><div className="hero-grain"/><div className="hero-copy"><div className="hero-kicker"><span/> THE UNDERGROUND FREQUENCY</div><div className="hero-title">SOUND<br/><em>WITHOUT</em><br/>PERMISSION.</div><p>A digital home for the Shmoney Sound universe.<br/>Your library. Your frequency. Your rules.</p><button className="primary-btn" onClick={() => onPage("Shmoney Sound")}>ENTER SHMONEY SOUND <span>↗</span></button></div><div className="hero-graphic"><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="hero-sigil">S<span>/</span>S</div><div className="hero-vertical">SHMONEY SOUND — EST. IN THE UNDERGROUND</div><div className="hero-index">001 — 013</div></div><div className="hero-label">INDEPENDENT<br/>BY DESIGN</div></section>
-    <section className="quick-stats"><div><span>YOUR LIBRARY</span><b>{tracks.length.toString().padStart(2, "0")} <small>TRACKS</small></b></div><div><span>YOUR FREQUENCY</span><b>— <small>MOOD</small></b></div><div><span>CONNECTED SOURCES</span><b>01 <small>LOCAL</small></b></div><div className="stat-note">BUILT FOR THE SOUND<br/><strong>NOT THE ALGORITHM.</strong></div></section>
+    <section className="quick-stats"><div><span>YOUR LIBRARY</span><b>{tracks.length.toString().padStart(2, "0")} <small>TRACKS</small></b></div><div><span>YOUR FREQUENCY</span><b>— <small>MOOD</small></b></div><div><span>AVAILABLE SOURCES</span><b>03 <small>LOCAL + WEB</small></b></div><div className="stat-note">BUILT FOR THE SOUND<br/><strong>NOT THE ALGORITHM.</strong></div></section>
     <section className="content-section"><SectionTitle eyebrow="THE INNER CIRCLE" title="Shmoney Sound" action={<button className="text-btn" onClick={() => onPage("Shmoney Sound")}>VIEW THE COLLECTIVE ↗</button>}/><div className="artist-grid">{roster.map((a, i) => <button className="artist-card" key={a.name} onClick={() => onPage("Shmoney Sound")}><div className={`artist-art art-${a.art}`}><span>0{i + 1}</span><b>{a.name.split(" ").map(w => w[0]).join("")}</b><i/></div><div className="artist-info"><b>{a.name}</b><span>{a.role}</span></div></button>)}</div></section>
     <section className="content-section lower-grid"><div><SectionTitle eyebrow="LOCAL FILES" title="Recently added" action={<button className="text-btn" onClick={() => onPage("Library")}>OPEN LIBRARY ↗</button>}/>{tracks.length ? tracks.slice(0, 4).map(t => <TrackRow key={t.id} track={t} onPlay={onPlay}/>) : <div className="empty-panel"><Music2 size={22}/><b>Your sound starts here.</b><span>Import a folder to build your local library.</span><button className="outline-btn" onClick={() => onPage("Library")}>OPEN LIBRARY</button></div>}</div><div className="mood-teaser"><div className="eyebrow">DISCOVER BY FEELING</div><h3>Find your<br/><em>frequency.</em></h3><div className="teaser-wave">{waveHeights.slice(0, 36).map((h, i) => <i key={i} style={{ height: `${h}%` }}/>)}</div><button className="text-btn" onClick={() => onPage("Mood Wave")}>OPEN MOOD WAVE ↗</button></div></section>
   </>;
@@ -139,8 +159,27 @@ function MoodPage({ mood, setMood, onPlay, tracks }: { mood: string; setMood: (m
 function RadioPage({ mood, setMood, tracks, onPlay }: { mood: string; setMood: (m: string) => void; tracks: Track[]; onPlay: () => void }) {
   return <><div className="page-hero radio-hero"><div className="eyebrow">TRANSMISSION / ALWAYS IN MOTION</div><h1>SHMONEY<br/><em>RADIO.</em></h1><p>A station shaped by your library. The radio engine activates as your collection grows.</p><div className="radio-disc"><Radio size={50}/><span>LIVE<br/>LOCAL</span></div></div><section className="content-section"><SectionTitle eyebrow="CHOOSE A STATION" title="Your frequency"/><div className="station-grid">{["Shmoney Sound Radio", "Underground Radio", "Dark Trap Radio", "Night Drive Radio", "Personal Radio", "Random Discovery"].map((s, i) => <button key={s} className="station-card" onClick={() => setMood(["Underground", "Dark", "Aggressive", "Night Drive", "Dreamy", "Energetic"][i])}><span>0{i + 1} / STATION</span><b>{s}</b><div className="station-bars">{Array.from({ length: 20 }, (_, j) => <i key={j} style={{ height: `${10 + ((j * 17 + i * 13) % 70)}%` }}/>)}</div></button>)}</div><div className="wave-bottom"><div><b>{tracks.length} TRACKS AVAILABLE</b><span>Selected mood: {mood}</span></div><button className="primary-btn" onClick={onPlay} disabled={!tracks.length}><Play size={15} fill="currentColor"/> START RADIO</button></div></section><div className="source-note">Radio currently starts from the first indexed local track. Cross-source queue mixing and non-repeating recommendations require source adapters and are not represented as complete.</div></>;
 }
+function ServicesPage({ onOpen }: { onOpen: (provider: "vk" | "soundcloud") => void }) {
+  return <>
+    <div className="section-title page-heading"><div><div className="eyebrow">OFFICIAL SERVICE WINDOWS / YOUR ACCOUNTS</div><h1>YOUR <em>SERVICES</em></h1><p>Open the official music services inside ShmoneyCloud. Sign in directly with each provider.</p></div><span className="beta-tag">SERVICE HUB / PREVIEW</span></div>
+    <div className="service-grid">
+      <article className="service-card vk-service">
+        <div className="service-card-top"><span className="service-mark">VK</span><span className="service-state">OFFICIAL WEB APP</span></div>
+        <div className="service-card-copy"><h2>VK <em>MUSIC</em></h2><p>Open your VK Music account and use your existing subscription in the official service.</p></div>
+        <button className="primary-btn" onClick={() => onOpen("vk")}>OPEN VK MUSIC <ExternalLink size={15}/></button>
+      </article>
+      <article className="service-card soundcloud-service">
+        <div className="service-card-top"><span className="service-mark cloud-mark">☁</span><span className="service-state">OFFICIAL WEB APP</span></div>
+        <div className="service-card-copy"><h2>SOUND<em>CLOUD</em></h2><p>Open SoundCloud, sign in and listen through its official interface and playback rules.</p></div>
+        <button className="primary-btn" onClick={() => onOpen("soundcloud")}>OPEN SOUNDCLOUD <ExternalLink size={15}/></button>
+      </article>
+    </div>
+    <div className="service-disclaimer"><b>HOW THIS WORKS</b><p>Each service opens in its own ShmoneyCloud window. Your password is entered only on the provider's page; ShmoneyCloud does not collect it. The services currently keep their own players, queues and advertising. A shared cross-service player is not enabled because the providers' public interfaces and terms do not permit us to promise that functionality.</p></div>
+  </>;
+}
+
 function PlaceholderPage({ page, onImport }: { page: Page; onImport: () => void }) {
-  return <div className="placeholder-page"><div className="eyebrow">SHMONEYCLOUD / MODULE</div><h1>{page.toUpperCase()}</h1><p>This module is scaffolded in the navigation. Its data and actions will be enabled as the corresponding backend services are implemented.</p>{page === "Settings" && <div className="settings-card"><div><b>LOCAL MUSIC LIBRARY</b><span>Import audio folders from your device.</span></div><button className="outline-btn" onClick={onImport}>IMPORT FOLDER</button><div className="settings-divider"/><div><b>CONNECTED SOURCES</b><span>VK Music adapter is not configured. No unsupported API calls are made.</span></div><div className="source-tag">LOCAL ONLY</div></div>}</div>;
+  return <div className="placeholder-page"><div className="eyebrow">SHMONEYCLOUD / MODULE</div><h1>{page.toUpperCase()}</h1><p>This module is scaffolded in the navigation. Its data and actions will be enabled as the corresponding backend services are implemented.</p>{page === "Settings" && <div className="settings-card"><div><b>LOCAL MUSIC LIBRARY</b><span>Import audio folders from your device.</span></div><button className="outline-btn" onClick={onImport}>IMPORT FOLDER</button><div className="settings-divider"/><div><b>CONNECTED SOURCES</b><span>Use Services to open the official VK Music and SoundCloud pages. No passwords are collected by ShmoneyCloud.</span></div><div className="source-tag">LOCAL ONLY</div></div>}</div>;
 }
 
 createRoot(document.getElementById("root")!).render(<React.StrictMode><App/></React.StrictMode>);
