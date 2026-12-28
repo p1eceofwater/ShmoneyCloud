@@ -5,7 +5,7 @@ use std::{
     sync::mpsc::{self, Sender},
     thread,
 };
-use rodio::{Decoder, OutputStream, Sink};
+use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use tauri::{Manager, State};
@@ -41,7 +41,7 @@ fn start_audio_thread() -> Sender<AudioCommand> {
         // Keep the output stream alive on the same thread that owns it.
         // rodio's OutputStream is not Send on Windows, so it must not be
         // stored inside Tauri's cross-thread application state.
-        let mut output: Option<OutputStream> = None;
+        let mut output: Option<(OutputStream, OutputStreamHandle)> = None;
         let mut sink: Option<Sink> = None;
 
         while let Ok(command) = rx.recv() {
@@ -68,7 +68,7 @@ fn start_audio_thread() -> Sender<AudioCommand> {
 
                     if output.is_none() {
                         match OutputStream::try_default() {
-                            Ok((stream, _handle)) => output = Some(stream),
+                            Ok((stream, handle)) => output = Some((stream, handle)),
                             Err(error) => {
                                 eprintln!("ShmoneyCloud audio: output device unavailable: {error}");
                                 continue;
@@ -76,27 +76,14 @@ fn start_audio_thread() -> Sender<AudioCommand> {
                         }
                     }
 
-                    // Recreate a handle from the retained stream so the stream
-                    // remains alive for the lifetime of the sink.
-                    if let Some(stream) = output.as_ref() {
-                        let handle = stream;
-                        let _ = handle;
-                    }
-
-                    // OutputStream::try_default returns a handle alongside the
-                    // stream. Keep both in this worker thread.
-                    match OutputStream::try_default() {
-                        Ok((stream, handle)) => {
-                            match Sink::try_new(&handle) {
-                                Ok(new_sink) => {
-                                    new_sink.append(source);
-                                    sink = Some(new_sink);
-                                    output = Some(stream);
-                                }
-                                Err(error) => eprintln!("ShmoneyCloud audio: cannot create sink: {error}"),
+                    if let Some((_, handle)) = output.as_ref() {
+                        match Sink::try_new(handle) {
+                            Ok(new_sink) => {
+                                new_sink.append(source);
+                                sink = Some(new_sink);
                             }
+                            Err(error) => eprintln!("ShmoneyCloud audio: cannot create sink: {error}"),
                         }
-                        Err(error) => eprintln!("ShmoneyCloud audio: output device unavailable: {error}"),
                     }
                 }
                 AudioCommand::Action(action) => {
