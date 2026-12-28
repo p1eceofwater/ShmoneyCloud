@@ -8,6 +8,6 @@
   "permissions": [
     "core:default",
     "dialog:default",
-    "core:webview:allow-create-webview-window"
+    "opener:default"
   ]
 }
