@@ -2,13 +2,15 @@ use std::{
     fs::File,
     io::BufReader,
     path::{Path, PathBuf},
-    sync::mpsc::{self, Sender},
+    sync::{atomic::{AtomicUsize, Ordering}, mpsc::{self, Sender}},
     thread,
 };
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use tauri::{Manager, State};
+use tauri::utils::config::WebviewUrl;
+use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
 use walkdir::WalkDir;
 
 enum AudioCommand {
@@ -197,6 +199,28 @@ fn set_volume(volume: f32, state: State<'_, AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
+static PROVIDER_WINDOW_ID: AtomicUsize = AtomicUsize::new(0);
+
+#[tauri::command]
+fn open_provider_window(app: tauri::AppHandle, provider: String) -> Result<(), String> {
+    let (url, title) = match provider.as_str() {
+        "vk" => ("https://vk.com/music", "VK Music — ShmoneyCloud"),
+        "soundcloud" => ("https://soundcloud.com", "SoundCloud — ShmoneyCloud"),
+        _ => return Err("Неизвестный музыкальный сервис".into()),
+    };
+    let parsed_url = url.parse().map_err(|e| format!("Некорректный адрес сервиса: {e}"))?;
+    let label = format!("provider-{}", PROVIDER_WINDOW_ID.fetch_add(1, Ordering::Relaxed));
+    WebviewWindowBuilder::new(&app, label, WebviewUrl::External(parsed_url))
+        .title(title).inner_size(1180.0, 820.0).min_inner_size(800.0, 600.0)
+        .center().resizable(true)
+        .on_new_window(|url, _features| {
+            if url.scheme() == "https" { NewWindowResponse::Allow } else { NewWindowResponse::Deny }
+        })
+        .build().map(|_| ())
+        .map_err(|e| format!("Не удалось создать окно сервиса: {e}"))
+}
+
+#[tauri::command]
 fn get_app_status() -> &'static str { "local-library-ready" }
 
 pub fn run() {
@@ -211,7 +235,7 @@ pub fn run() {
             app.manage(AppState { db_path, audio_tx: start_audio_thread() });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_library, scan_music_folder, play_track, player_action, set_volume, get_app_status])
+        .invoke_handler(tauri::generate_handler![get_library, scan_music_folder, play_track, player_action, set_volume, open_provider_window, get_app_status])
         .run(tauri::generate_context!())
         .expect("error while running ShmoneyCloud");
 }
