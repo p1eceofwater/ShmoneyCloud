@@ -1,18 +1,25 @@
-use std::{fs::File, io::BufReader, path::{Path, PathBuf}, sync::Mutex};
+use std::{
+    fs::File,
+    io::BufReader,
+    path::{Path, PathBuf},
+    sync::mpsc::{self, Sender},
+    thread,
+};
 use rodio::{Decoder, OutputStream, Sink};
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use tauri::{Manager, State};
 use walkdir::WalkDir;
 
-struct AudioEngine {
-    _stream: OutputStream,
-    sink: Sink,
+enum AudioCommand {
+    Play(String),
+    Action(String),
+    Volume(f32),
 }
 
 struct AppState {
     db_path: PathBuf,
-    audio: Mutex<Option<AudioEngine>>,
+    audio_tx: Sender<AudioCommand>,
 }
 
 #[derive(Debug, Serialize)]
@@ -25,6 +32,93 @@ struct Track {
     album: String,
     extension: String,
     source: String,
+}
+
+fn start_audio_thread() -> Sender<AudioCommand> {
+    let (tx, rx) = mpsc::channel::<AudioCommand>();
+
+    thread::spawn(move || {
+        // Keep the output stream alive on the same thread that owns it.
+        // rodio's OutputStream is not Send on Windows, so it must not be
+        // stored inside Tauri's cross-thread application state.
+        let mut output: Option<OutputStream> = None;
+        let mut sink: Option<Sink> = None;
+
+        while let Ok(command) = rx.recv() {
+            match command {
+                AudioCommand::Play(path) => {
+                    let file = match File::open(&path) {
+                        Ok(file) => file,
+                        Err(error) => {
+                            eprintln!("ShmoneyCloud audio: cannot open file: {error}");
+                            continue;
+                        }
+                    };
+                    let source = match Decoder::new(BufReader::new(file)) {
+                        Ok(source) => source,
+                        Err(error) => {
+                            eprintln!("ShmoneyCloud audio: unsupported audio: {error}");
+                            continue;
+                        }
+                    };
+
+                    if let Some(current) = sink.take() {
+                        current.stop();
+                    }
+
+                    if output.is_none() {
+                        match OutputStream::try_default() {
+                            Ok((stream, _handle)) => output = Some(stream),
+                            Err(error) => {
+                                eprintln!("ShmoneyCloud audio: output device unavailable: {error}");
+                                continue;
+                            }
+                        }
+                    }
+
+                    // Recreate a handle from the retained stream so the stream
+                    // remains alive for the lifetime of the sink.
+                    if let Some(stream) = output.as_ref() {
+                        let handle = stream;
+                        let _ = handle;
+                    }
+
+                    // OutputStream::try_default returns a handle alongside the
+                    // stream. Keep both in this worker thread.
+                    match OutputStream::try_default() {
+                        Ok((stream, handle)) => {
+                            match Sink::try_new(&handle) {
+                                Ok(new_sink) => {
+                                    new_sink.append(source);
+                                    sink = Some(new_sink);
+                                    output = Some(stream);
+                                }
+                                Err(error) => eprintln!("ShmoneyCloud audio: cannot create sink: {error}"),
+                            }
+                        }
+                        Err(error) => eprintln!("ShmoneyCloud audio: output device unavailable: {error}"),
+                    }
+                }
+                AudioCommand::Action(action) => {
+                    if let Some(current) = sink.as_ref() {
+                        match action.as_str() {
+                            "pause" => current.pause(),
+                            "resume" => current.play(),
+                            "stop" => current.stop(),
+                            _ => eprintln!("ShmoneyCloud audio: unknown player action"),
+                        }
+                    }
+                }
+                AudioCommand::Volume(volume) => {
+                    if let Some(current) = sink.as_ref() {
+                        current.set_volume(volume.clamp(0.0, 1.0));
+                    }
+                }
+            }
+        }
+    });
+
+    tx
 }
 
 fn db_connect(path: &Path) -> Result<Connection, String> {
@@ -95,36 +189,24 @@ fn scan_music_folder(folder: String, state: State<'_, AppState>) -> Result<usize
 
 #[tauri::command]
 fn play_track(path: String, state: State<'_, AppState>) -> Result<(), String> {
-    let file = File::open(&path).map_err(|e| format!("Не удалось открыть файл: {e}"))?;
-    let source = Decoder::new(BufReader::new(file)).map_err(|e| format!("Формат аудио не поддерживается: {e}"))?;
-    let mut slot = state.audio.lock().map_err(|_| "audio lock poisoned".to_string())?;
-    if let Some(engine) = slot.as_mut() { engine.sink.stop(); }
-    let (stream, handle) = OutputStream::try_default().map_err(|e| format!("Аудиоустройство недоступно: {e}"))?;
-    let sink = Sink::try_new(&handle).map_err(|e| e.to_string())?;
-    sink.append(source);
-    *slot = Some(AudioEngine { _stream: stream, sink });
-    Ok(())
+    state.audio_tx.send(AudioCommand::Play(path))
+        .map_err(|e| format!("Не удалось отправить команду плееру: {e}"))
 }
 
 #[tauri::command]
 fn player_action(action: String, state: State<'_, AppState>) -> Result<(), String> {
-    let mut slot = state.audio.lock().map_err(|_| "audio lock poisoned".to_string())?;
-    let engine = slot.as_mut().ok_or_else(|| "Сначала выберите локальный трек".to_string())?;
-    match action.as_str() {
-        "pause" => engine.sink.pause(),
-        "resume" => engine.sink.play(),
-        "stop" => engine.sink.stop(),
-        _ => return Err("Неизвестное действие плеера".into()),
+    if !["pause", "resume", "stop"].contains(&action.as_str()) {
+        return Err("Неизвестное действие плеера".into());
     }
-    Ok(())
+    state.audio_tx.send(AudioCommand::Action(action))
+        .map_err(|e| format!("Плеер недоступен: {e}"))
 }
 
 #[tauri::command]
 fn set_volume(volume: f32, state: State<'_, AppState>) -> Result<(), String> {
     if !volume.is_finite() { return Err("Некорректная громкость".into()); }
-    let slot = state.audio.lock().map_err(|_| "audio lock poisoned".to_string())?;
-    if let Some(engine) = slot.as_ref() { engine.sink.set_volume(volume.clamp(0.0, 1.0)); }
-    Ok(())
+    state.audio_tx.send(AudioCommand::Volume(volume.clamp(0.0, 1.0)))
+        .map_err(|e| format!("Плеер недоступен: {e}"))
 }
 
 #[tauri::command]
@@ -138,7 +220,7 @@ pub fn run() {
             std::fs::create_dir_all(&data_dir)?;
             let db_path = data_dir.join("shmoneycloud.sqlite3");
             db_connect(&db_path).map_err(std::io::Error::other)?;
-            app.manage(AppState { db_path, audio: Mutex::new(None) });
+            app.manage(AppState { db_path, audio_tx: start_audio_thread() });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![get_library, scan_music_folder, play_track, player_action, set_volume, get_app_status])
