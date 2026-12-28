@@ -1,0 +1,21 @@
+{
+  "catalogVersion": 1,
+  "lastVerified": "2026-12-29",
+  "provenance": [
+    {"url":"https://the-flow.ru/news/shmoney-fest-2025","note":"The Flow identifies Rocket, Lildrughill, Fresco and Showbiz School as the main representatives of the crew; describes Showbiz School as founder of the Shmoney Sound studio."},
+    {"url":"https://the-flow.ru/releases/showbiz-school-chronic-affect","note":"The Flow describes Shmoney Sound as a studio founded by Showbiz School and a base for Fresco, Marco-9 and Lildrughill."},
+    {"url":"https://shmoneyfest.ru/","note":"Official festival site lists Showbiz School, Fresco, Lildrughill and Rocket as headliners; Slimesito as special guest."}
+  ],
+  "artists": [
+    {"id":"rocket","name":"ROCKET","role":"core_artist","verified":true,"description":"Участник основного состава Shmoney Sound, подтверждённый анонсом фестиваля Shmoney Fest.","links":[]},
+    {"id":"lildrughill","name":"LILDRUGHILL","role":"core_artist","verified":true,"description":"Участник основного состава Shmoney Sound; связан со студией Shmoney Sound.","links":[]},
+    {"id":"fresco","name":"FRESCO","role":"core_artist","verified":true,"description":"Участник основного состава Shmoney Sound; в материалах фестиваля назван одним из архитекторов звучания объединения.","links":[]},
+    {"id":"showbiz-school","name":"Showbiz School","role":"founder_artist","verified":true,"description":"Основатель студии Shmoney Sound, подтверждено публикациями The Flow и материалами фестиваля.","links":[]},
+    {"id":"marco-9","name":"Marco-9","role":"associated_artist","verified":true,"description":"Связан со студией Shmoney Sound в публикации The Flow; не помечен как подтверждённый участник основного состава.","links":[]}
+  ],
+  "releases": [
+    {"id":"rocket-swag-season-2","title":"SWAG SEASON 2","artist":"ROCKET","year":2019,"type":"mixtape","verified":true,"note":"Релиз ROCKET с участием LILDRUGHILL, Showbiz School, FRESCO и cholodemora; указан как ключевой проект, связанный со студией Shmoney Sound."},
+    {"id":"showbiz-chronic-affect","title":"Chronic Affect","artist":"Showbiz School","year":2021,"type":"EP","verified":true,"note":"Дебютный EP Showbiz School; на фитах Rocket, Fresco и Lildrughill."}
+  ],
+  "policy": "Only entries with verified=true are sourced from public references. Add unverified data through the local JSON editor; do not infer membership from a feature credit."
+}
