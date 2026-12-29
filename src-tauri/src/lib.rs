@@ -143,8 +143,8 @@ fn get_library(state: State<'_, AppState>) -> Result<Vec<Track>, String> {
     let mut stmt = conn.prepare("SELECT id,path,title,artist,album,extension,source FROM tracks ORDER BY title COLLATE NOCASE")
         .map_err(|e| e.to_string())?;
     let rows = stmt.query_map([], |r| Ok(Track {
-        id: r.get(0)?, path: r.get(1)?, title: r.get(2)?, artist: r.get(3)?,
-        album: r.get(4)?, extension: r.get(5)?, source: r.get(6)?,
+        id: r.get(0)?, path: r.get(1)?, title: r.get(2)?, artist: r.get(3)?, album: r.get(4)?,
+        extension: r.get(5)?, source: r.get(6)?,
     })).map_err(|e| e.to_string())?;
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
@@ -198,7 +198,6 @@ fn set_volume(volume: f32, state: State<'_, AppState>) -> Result<(), String> {
         .map_err(|e| format!("Плеер недоступен: {e}"))
 }
 
-#[tauri::command]
 static PROVIDER_WINDOW_ID: AtomicUsize = AtomicUsize::new(0);
 
 #[tauri::command]
